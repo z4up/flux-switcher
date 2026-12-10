@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flux - account switcher for game launchers</title>
+<meta name="description" content="flux switches between game launcher accounts in one click. Works with Steam, Epic Games, Riot Games, Battle.net and Ubisoft Connect. Open source, no passwords stored.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='12' fill='%237C93FF'/><path d='M23 7 12 22h7l-3 11 11-15h-7z' fill='%230F1320'/></svg>">
+<style>
+  :root {
+    --bg: #14171F; --side: #10131A; --card: #1B202B; --hover: #232A38; --line: #2A3140;
+    --text: #DDE2EE; --muted: #8E97AC; --accent: #7C93FF; --accent2: #94A6FF; --ink: #0F1320; --good: #5FCB93;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  a { color: var(--accent2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  nav { border-bottom: 1px solid var(--line); background: var(--side); position: sticky; top: 0; z-index: 5; }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--text); }
+  .brand:hover { text-decoration: none; }
+  .links { display: flex; gap: 22px; font-size: 15px; }
+  .links a { color: var(--muted); }
+  .links a:hover { color: var(--text); text-decoration: none; }
+
+  .mark { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, var(--accent2), var(--accent)); display: grid; place-items: center; flex: none; }
+  .mark svg { width: 22px; height: 22px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 12px;
+    background: var(--accent); color: var(--ink); font-weight: 600; font-size: 16px; border: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent2); text-decoration: none; }
+  .btn.ghost { background: var(--line); color: var(--text); }
+  .btn.ghost:hover { background: var(--hover); }
+
+  .hero { padding: 88px 0 72px; text-align: center; }
+  .pill { display: inline-block; padding: 6px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--muted); font-size: 14px; margin-bottom: 26px; }
+  h1 { font-size: clamp(38px, 6vw, 60px); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .lead { color: var(--muted); font-size: 19px; max-width: 620px; margin: 22px auto 34px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  .preview { margin: 64px auto 0; max-width: 880px; background: var(--side); border: 1px solid var(--line); border-radius: 18px; padding: 22px; text-align: left; }
+  .preview-top { display: flex; gap: 8px; margin-bottom: 18px; }
+  .preview-top i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); display: block; }
+  .preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; gap: 14px; align-items: center; }
+  .pcard.sel { border: 2px solid var(--accent); background: #262E45; }
+  .dot { width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 700; color: var(--ink); }
+  .pcard b { display: block; font-size: 16px; }
+  .pcard small { color: var(--muted); font-size: 13px; }
+  .state { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .state .on { color: var(--good); }
+  .pill-btn { margin-left: auto; background: var(--accent); color: var(--ink); font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 9px; }
+
+  section { padding: 72px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 10px; }
+  .sub { color: var(--muted); margin-bottom: 40px; font-size: 17px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .feature { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .feature h3 { font-size: 18px; margin-bottom: 8px; }
+  .feature p { color: var(--muted); font-size: 15px; }
+  .ico { width: 38px; height: 38px; border-radius: 10px; background: var(--hover); display: grid; place-items: center; margin-bottom: 16px; color: var(--accent2); font-size: 18px; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; counter-reset: s; }
+  .step { counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; position: relative; }
+  .step::before { content: counter(s); display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--ink); font-weight: 700; margin-bottom: 14px; }
+  .step h3 { font-size: 17px; margin-bottom: 6px; }
+  .step p { color: var(--muted); font-size: 15px; }
+
+  .install { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .install { grid-template-columns: 1fr; } .preview-grid { grid-template-columns: 1fr; } .links a:not(.keep) { display: none; } }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .box h3 { font-size: 18px; margin-bottom: 12px; }
+  pre { background: var(--side); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 14px/1.6 Consolas, "Cascadia Mono", monospace; color: var(--text); }
+  .note { color: var(--muted); font-size: 14px; margin-top: 14px; }
+
+  footer { border-top: 1px solid var(--line); padding: 34px 0; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top" id="top">
+      <span class="mark"><svg viewBox="0 0 40 40"><path d="M23 7 12 22h7l-3 11 11-15h-7z" fill="#0F1320"/></svg></span>
+      flux
+    </a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#install">Install</a>
+      <a class="keep" href="https://github.com/z4up/flux-switcher">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="pill">Open source &middot; Windows &middot; MIT license</span>
+    <h1>Switch game accounts<br><span>in one click.</span></h1>
+    <p class="lead">flux remembers who is signed in to your game launchers and puts the right account back in seconds. No passwords stored, no sign-in again and again.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/z4up/flux-switcher/releases/latest">Download for Windows</a>
+      <a class="btn ghost" href="https://github.com/z4up/flux-switcher">View on GitHub</a>
+    </div>
+
+    <div class="preview" aria-hidden="true">
+      <div class="preview-top"><i></i><i></i><i></i></div>
+      <div class="preview-grid">
+        <div class="pcard sel">
+          <div class="dot" style="background:#66C0F4">S</div>
+          <div><b>Steam</b><small>@main_account</small><div class="state"><span class="on">&#9679;</span> Running</div></div>
+          <span class="pill-btn">Relaunch</span>
+        </div>
+        <div class="pcard">
+          <div class="dot" style="background:#E8EFED">E</div>
+          <div><b>Epic Games</b><small>Saved Alt</small><div class="state">&#9679; Closed</div></div>
+          <span class="pill-btn" style="background:var(--line);color:var(--text)">Switch</span>
+        </div>
+        <div class="pcard">
+          <div class="dot" style="background:#FF4655">R</div>
+          <div><b>Riot Games</b><small>Saved Main</small><div class="state">&#9679; Closed</div></div>
+          <span class="pill-btn" style="background:var(--line);color:var(--text)">Switch</span>
+        </div>
+        <div class="pcard">
+          <div class="dot" style="background:#00AEFF">B</div>
+          <div><b>Battle.net</b><small>No account yet</small><div class="state">&#9679; Closed</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything you need</h2>
+    <p class="sub">Built to be fast and quiet. It stays out of your way until you need it.</p>
+    <div class="features">
+      <div class="feature">
+        <div class="ico">&#9889;</div>
+        <h3>One-click switching</h3>
+        <p>Closes the launcher, restores the saved login and opens it again. The window never freezes while it works.</p>
+      </div>
+      <div class="feature">
+        <div class="ico">&#128274;</div>
+        <h3>No passwords stored</h3>
+        <p>flux only copies the login files and registry values a launcher uses to remember who is signed in.</p>
+      </div>
+      <div class="feature">
+        <div class="ico">&#127922;</div>
+        <h3>Steam, done right</h3>
+        <p>Finds Steam wherever it's installed, lists every account you've signed in to, and adds new ones from inside the app.</p>
+      </div>
+      <div class="feature">
+        <div class="ico">&#128279;</div>
+        <h3>Desktop shortcuts</h3>
+        <p>Make a shortcut that switches straight to one account. Double-click and you're in.</p>
+      </div>
+      <div class="feature">
+        <div class="ico">&#127909;</div>
+        <h3>Streamer mode</h3>
+        <p>Hides usernames and IDs, and turns on by itself while OBS or XSplit is open.</p>
+      </div>
+      <div class="feature">
+        <div class="ico">&#8635;</div>
+        <h3>Update checks</h3>
+        <p>flux checks GitHub when it starts and tells you when a new version is out. You can turn that off in Settings.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">Save an account once. Switch whenever you want.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>Sign in normally</h3>
+        <p>Log in to a launcher the way you always do.</p>
+      </div>
+      <div class="step">
+        <h3>Save it in flux</h3>
+        <p>Press Save current account and give it a name. For Steam, press Add new account and tick Remember me.</p>
+      </div>
+      <div class="step">
+        <h3>Switch with one click</h3>
+        <p>Press Switch on any saved account. flux handles the rest.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="sub">Use the ready-made app, or run it from source.</p>
+    <div class="install">
+      <div class="box">
+        <h3>Download the app</h3>
+        <p style="color:var(--muted);margin-bottom:16px;">Get <code>flux.exe</code> from the latest release and run it. No installation needed.</p>
+        <a class="btn" href="https://github.com/z4up/flux-switcher/releases/latest">Go to latest release</a>
+      </div>
+      <div class="box">
+        <h3>Run from source</h3>
+        <p style="color:var(--muted);margin-bottom:12px;">Needs Python 3.10 or newer.</p>
+<pre>git clone https://github.com/z4up/flux-switcher.git
+cd flux
+pip install -r requirements.txt
+python flux.py</pre>
+        <p class="note">Or double-click <code>run.bat</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>flux is MIT licensed. Not affiliated with Valve, Epic Games, Riot Games, Blizzard or Ubisoft.</span>
+    <span><a href="https://github.com/z4up/flux-switcher">GitHub</a> &middot; <a href="https://github.com/z4up/flux-switcher/issues">Report a problem</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
