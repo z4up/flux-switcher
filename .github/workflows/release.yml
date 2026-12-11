@@ -1,0 +1,26 @@
+name: Build and release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm --onedir --windowed --name flux --icon assets/icon.ico --add-data "assets;assets" flux.py
+      - name: Zip the app folder
+        shell: pwsh
+        run: Compress-Archive -Path dist/flux -DestinationPath dist/flux-windows.zip -Force
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/flux-windows.zip
+          generate_release_notes: true
