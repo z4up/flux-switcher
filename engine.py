@@ -110,13 +110,51 @@ def load_platforms():
 
 
 def load_settings():
-    cfg = {"streamer": False, "offline": False, "current": {}, "paths": {}, "auto_update": True}
+    cfg = {"streamer": False, "offline": False, "current": {}, "paths": {}, "auto_update": True,
+           "close_to_tray": True, "confirm_close": True, "notify": True}
     cfg.update(read_json(SETTINGS_FILE, {}))
     return cfg
 
 
 def save_settings(cfg):
     write_json(SETTINGS_FILE, cfg)
+
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def startup_command():
+    """What Windows runs at sign-in: flux in the tray, without opening the window."""
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}" --tray'
+    script = Path(__file__).resolve().with_name("flux.py")
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    exe = pyw if pyw.exists() else Path(sys.executable)
+    return f'"{exe}" "{script}" --tray'
+
+
+def startup_enabled():
+    if winreg is None:
+        return False
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, "flux")
+        return True
+    except OSError:
+        return False
+
+
+def set_startup(on):
+    if winreg is None:
+        raise OSError("Start-up settings only work on Windows.")
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if on:
+            winreg.SetValueEx(k, "flux", 0, winreg.REG_SZ, startup_command())
+        else:
+            try:
+                winreg.DeleteValue(k, "flux")
+            except FileNotFoundError:
+                pass
 
 
 # ───────────────────────── registry and json values ─────────────────────────
