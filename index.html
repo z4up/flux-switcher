@@ -9,7 +9,9 @@
 <meta property="og:title" content="flux - account switcher for game launchers">
 <meta property="og:description" content="Switch game accounts in one click. Free, open source, no passwords stored.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='12' fill='%237C93FF'/><path d='M23 7 12 22h7l-3 11 11-15h-7z' fill='%230F1320'/></svg>">
+<meta property="og:image" content="https://z4up.github.io/flux-switcher/assets/icon.png">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
 <script>document.documentElement.classList.add('js');</script>
 <style>
   :root {
@@ -35,9 +37,10 @@
   .topbar .wrap { display: flex; align-items: center; justify-content: space-between; height: 66px; gap: 16px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--text); }
   .brand:hover { text-decoration: none; }
-  .mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--accent2), var(--accent)); display: grid; place-items: center; transition: transform .4s var(--ease); }
+  .mark { width: 40px; height: 40px; border-radius: 11px; display: block; transition: transform .4s var(--ease); box-shadow: 0 6px 18px -6px var(--glow); }
+  .hero-logo { display: block; margin: 0 auto 26px; border-radius: 26px; box-shadow: 0 0 0 1px rgba(124,147,255,.18), 0 24px 60px -14px var(--glow); animation: rise .9s var(--ease) both, bob 6s ease-in-out infinite 1s; }
+  @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
   .brand:hover .mark { transform: rotate(-12deg) scale(1.06); }
-  .mark svg { width: 20px; height: 20px; }
   .menu { display: flex; align-items: center; gap: 24px; font-size: 15px; }
   .menu a { color: var(--muted); transition: color .2s; }
   .menu a:hover { color: var(--text); text-decoration: none; }
@@ -107,7 +110,7 @@
   .app { display: grid; grid-template-columns: 200px 1fr 290px; min-height: 420px; }
   .app aside { background: var(--side); border-right: 1px solid var(--line); padding: 20px 14px; }
   .app aside .logo { font-weight: 750; font-size: 22px; padding: 0 8px 18px; }
-  .app aside .logo span { color: var(--accent); }
+  .app aside .logo img { width: 30px; height: 30px; border-radius: 9px; vertical-align: middle; margin-right: 6px; }
   .nav-item { padding: 10px 12px; border-radius: 10px; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
   .nav-item.on { background: #242B45; color: var(--text); }
   .app > div:nth-child(2) { padding: 22px; }
@@ -217,12 +220,15 @@
     background: radial-gradient(closest-side, var(--glow), transparent 70%); pointer-events: none;
   }
   .final .wrap { position: relative; }
+  .final-logo { display: block; margin: 0 auto 22px; border-radius: 20px; box-shadow: 0 18px 40px -12px var(--glow); }
   .final h2 { margin-bottom: 14px; }
   .final p { color: var(--muted); margin-bottom: 30px; font-size: 17px; }
 
   footer { border-top: 1px solid var(--line); padding: 36px 0; color: var(--muted); font-size: 14px; }
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; align-items: center; }
   footer .links { display: flex; gap: 20px; }
+  .foot-brand { display: flex; align-items: center; gap: 10px; }
+  .foot-brand img { border-radius: 7px; }
   footer .links a { color: var(--muted); transition: color .2s; }
   footer .links a:hover { color: var(--text); }
 
@@ -253,7 +259,7 @@
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="#top" id="top">
-      <span class="mark"><svg viewBox="0 0 40 40"><path d="M23 7 12 22h7l-3 11 11-15h-7z" fill="#0B0E18"/></svg></span>
+      <img class="mark" src="assets/icon.png" alt="flux logo" width="40" height="40">
       flux
     </a>
     <nav class="menu">
@@ -270,7 +276,8 @@
 <section class="hero">
   <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
   <div class="wrap">
-    <span class="pill intro" style="animation-delay:.05s"><b>Free</b> &middot; Open source &middot; Windows 10 and 11</span>
+    <img class="hero-logo intro" src="assets/icon.png" width="120" height="120" alt="flux logo" style="animation-delay:0s">
+    <span class="pill intro" style="animation-delay:.05s"><b>Free</b> &middot; Open source &middot; Windows 10 and 11<span id="ver"></span></span>
     <h1 class="intro" style="animation-delay:.15s">Switch game accounts <em>in one click.</em></h1>
     <p class="lead intro" style="animation-delay:.25s">flux remembers who is signed in to your game launchers and puts the right account back in seconds. No passwords stored, and no signing in again every time.</p>
     <div class="cta intro" style="animation-delay:.35s">
@@ -283,7 +290,7 @@
       <div class="titlebar"><i></i><i></i><i></i><span>flux</span></div>
       <div class="app">
         <aside>
-          <div class="logo">flux<span>.</span></div>
+          <div class="logo"><img src="assets/icon.png" alt="" width="30" height="30"> flux</div>
           <div class="nav-item on">Accounts</div>
           <div class="nav-item">Settings</div>
         </aside>
@@ -398,7 +405,7 @@
         <li class="reveal"><i>&#10003;</i><div><b>Passwords are never stored</b><span>flux saves the login files and registry values a launcher uses, not your password.</span></div></li>
         <li class="reveal"><i>&#10003;</i><div><b>Only the files you list</b><span>Every file and registry value flux touches is written in <code>platforms.json</code>. Nothing hidden.</span></div></li>
         <li class="reveal"><i>&#10003;</i><div><b>Steam config is backed up</b><span>Before flux edits Steam's login list, it saves a copy as <code>loginusers.vdf.bak</code>.</span></div></li>
-        <li class="reveal"><i>&#10003;</i><div><b>Only one network call</b><span>On start, flux asks GitHub whether a newer version exists. You can turn this off in Settings.</span></div></li>
+        <li class="reveal"><i>&#10003;</i><div><b>Only GitHub is contacted</b><span>flux asks GitHub whether a newer version exists when it starts, and downloads an update only when you press Update. You can turn the check off in Settings.</span></div></li>
         <li class="reveal"><i>&#10003;</i><div><b>Easy to undo</b><span>Delete the <code>%APPDATA%\FluxSwitcher</code> folder to remove everything flux saved. Restore the <code>.bak</code> file to undo the Steam change.</span></div></li>
       </ul>
     </div>
@@ -499,6 +506,7 @@ python flux.py</pre>
 
 <section class="final">
   <div class="wrap">
+    <img class="final-logo reveal" src="assets/icon.png" width="84" height="84" alt="">
     <h2 class="reveal">Stop typing passwords.</h2>
     <p class="reveal">Save your accounts once and switch in a click.</p>
     <div class="cta reveal">
@@ -510,7 +518,7 @@ python flux.py</pre>
 
 <footer>
   <div class="wrap">
-    <span>flux is MIT licensed. Not affiliated with Valve, Epic Games, Riot Games, Blizzard or Ubisoft.</span>
+    <span class="foot-brand"><img src="assets/icon.png" alt="" width="26" height="26"> flux is MIT licensed. Not affiliated with Valve, Epic Games, Riot Games, Blizzard or Ubisoft.</span>
     <div class="links">
       <a href="https://github.com/z4up/flux-switcher">GitHub</a>
       <a href="https://github.com/z4up/flux-switcher/issues">Report a problem</a>
@@ -522,6 +530,15 @@ python flux.py</pre>
 <script>
 (function () {
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 0. The latest version number, read from GitHub. If GitHub can't be reached, nothing is shown.
+  fetch('https://api.github.com/repos/z4up/flux-switcher/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      var el = document.getElementById('ver');
+      if (d && d.tag_name && el) el.textContent = ' \u00b7 v' + d.tag_name.replace(/^v/i, '');
+    })
+    .catch(function () {});
 
   // 1. Live demo: the alt account gets switched to, step by step, on a loop.
   var rows = Array.prototype.slice.call(document.querySelectorAll('[data-acc]'));
