@@ -4,10 +4,10 @@ Install once:  pip install PySide6
 Run:           python flux.py
 Quick switch:  python flux.py --switch "Steam" "account_name"
 """
+import logging
 import os
 import shutil
 import sys
-import webbrowser
 import zlib
 from pathlib import Path
 
@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFram
 
 import engine
 import updater
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QSystemTrayIcon
 
 # Soft dark palette, tuned to be easy on the eyes. Change a color here and the whole window follows.
 C = dict(bg="#14171F", side="#10131A", card="#1B202B", hover="#232A38", line="#2A3140", text="#DDE2EE",
@@ -88,6 +90,19 @@ def refresh_style(w):
 
 
 # ───────────────────────── small custom widgets ─────────────────────────
+_pix_cache = {}
+
+
+def load_pix(path):
+    """Decodes each profile picture once; later refreshes reuse the same pixmap."""
+    if not path:
+        return None
+    if path not in _pix_cache:
+        pm = QPixmap(str(path)) if Path(path).is_file() else QPixmap()
+        _pix_cache[path] = None if pm.isNull() else pm
+    return _pix_cache[path]
+
+
 class Avatar(QWidget):
     """A round picture, or a colored circle with a letter. Painted by Qt, so the edges are smooth."""
 
@@ -97,9 +112,7 @@ class Avatar(QWidget):
         self.label, self.ring = label, ring
         hue = zlib.crc32(label.encode()) % 360 / 360
         self.color = QColor(color) if color else QColor.fromHsvF(hue, .45, .92)
-        self.pix = QPixmap(str(image)) if image and Path(image).is_file() else None
-        if self.pix is not None and self.pix.isNull():
-            self.pix = None
+        self.pix = load_pix(image)
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -182,25 +195,26 @@ class Switch(QAbstractButton):
                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.text())
 
 
+def asset(name):
+    """A file from the assets folder, both from source and inside flux.exe."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / "assets" / name
+
+
 class LogoMark(QWidget):
-    """The flux badge: a gradient tile with a bolt."""
+    """The flux logo, drawn from assets/icon-256.png."""
 
     def __init__(self):
         super().__init__()
         self.setFixedSize(40, 40)
+        self.pix = QPixmap(str(asset("icon-256.png")))
 
     def paintEvent(self, _):
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        grad = QLinearGradient(0, 0, 40, 40)
-        grad.setColorAt(0, QColor(C["accent_hover"]))
-        grad.setColorAt(1, QColor(C["accent"]))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(grad)
-        p.drawRoundedRect(QRectF(0, 0, 40, 40), 12, 12)
-        bolt = [(23, 7), (12, 22), (19, 22), (16, 33), (28, 17), (21, 17), (26, 7)]
-        p.setBrush(QColor(C["ink"]))
-        p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in bolt]))
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        if self.pix.isNull():
+            return
+        p.drawPixmap(QRectF(0, 0, 40, 40), self.pix, QRectF(self.pix.rect()))
 
 
 class LauncherCard(QFrame):
@@ -258,6 +272,7 @@ class Task(QRunnable):
         try:
             self.sig.done.emit(True, self.fn() or "")
         except Exception as e:
+            logging.exception("Background task failed")
             self.sig.done.emit(False, str(e))
 
 
@@ -277,7 +292,7 @@ class UpdateCheck(QRunnable):
 
     def run(self):
         try:
-            self.sig.done.emit((self.manual, updater.latest(), None))
+            self.sig.done.emit((self.manual, updater.latest_release(), None))
         except Exception as e:
             self.sig.done.emit((self.manual, None, str(e) or type(e).__name__))
 
@@ -294,7 +309,8 @@ class Flux(QMainWindow):
         self.busy = self.live = False
         self.task = self._then = None
         self._fail = ""
-        self.update_url = updater.PAGE
+        self.release = None
+        self._update_script = None
         self.pool = QThreadPool.globalInstance()
         self.watch = QTimer(self)
         self.watch.timeout.connect(self._poll_new)
@@ -302,11 +318,52 @@ class Flux(QMainWindow):
 
         self._build()
         self.reload()
+        self.setup_tray()
         tick = QTimer(self)
         tick.timeout.connect(self.tick)
         tick.start(6000)
         if self.cfg["auto_update"]:
             self.check_updates(manual=False)
+
+    # ---- tray ----
+    def setup_tray(self):
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.tray = QSystemTrayIcon(QIcon(str(asset("icon-256.png"))), self)
+        self.tray.setToolTip("flux")
+        self.tray_menu = QMenu()
+        self.tray_menu.aboutToShow.connect(self.fill_tray)
+        self.tray.setContextMenu(self.tray_menu)
+        self.tray.activated.connect(self.tray_clicked)
+        self.tray.show()
+
+    def fill_tray(self):
+        """Rebuilt each time the menu opens, so it always shows the latest accounts."""
+        self.tray_menu.clear()
+        any_saved = False
+        for name in self.plats:
+            items = self.data.get(name, [])
+            if not items:
+                continue
+            any_saved = True
+            sub = self.tray_menu.addMenu(name)
+            for it in items:
+                act = sub.addAction(("\u2713  " if it["current"] else "    ") + it["title"])
+                act.triggered.connect(lambda _=False, i=it: self.switch(i))
+        if not any_saved:
+            self.tray_menu.addAction("No saved accounts yet").setEnabled(False)
+        self.tray_menu.addSeparator()
+        self.tray_menu.addAction("Open flux").triggered.connect(self.show_window)
+        self.tray_menu.addAction("Quit flux").triggered.connect(QApplication.quit)
+
+    def tray_clicked(self, reason):
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.show_window()
+
+    def show_window(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
 
     # ---- layout ----
     def _build(self):
@@ -333,7 +390,7 @@ class Flux(QMainWindow):
         self.update_btn = QPushButton()
         self.update_btn.setObjectName("primary")
         self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.update_btn.clicked.connect(lambda: webbrowser.open(self.update_url))
+        self.update_btn.clicked.connect(self.install_update)
         self.update_btn.hide()
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
@@ -731,6 +788,7 @@ class Flux(QMainWindow):
     # ---- background work ----
     def run(self, start, work, fail, then=None):
         if self.busy:
+            self.say("Please wait, the last action is still running.")
             return
         self.busy = True
         self._then, self._fail = then, fail
@@ -746,6 +804,7 @@ class Flux(QMainWindow):
         if ok and self._then:
             self._then()
         self.reload()
+        logging.info(msg if ok else f"{self._fail}: {msg}")
         self.say(msg if ok else f"{self._fail}: {msg}")
 
     # ---- updates ----
@@ -767,11 +826,33 @@ class Flux(QMainWindow):
             if manual:
                 self.say(f"You have the latest version (v{updater.VERSION}).")
             return
-        version, url = found
-        self.update_url = url
-        self.update_btn.setText(f"Update to v{version}")
+        self.release = found
+        self.update_btn.setText(f"Update to v{found['version']}")
         self.update_btn.show()
-        self.say(f"A new version is out: v{version}. Use the update button to download it.")
+        self.say(f"Version {found['version']} is out. Click Update to install it.")
+
+    def install_update(self):
+        rel = self.release
+        if not rel or self.busy:
+            return
+        note = ("flux will download the update, close, replace itself and open again."
+                if updater.is_frozen() else
+                "flux will download the update, close, copy the new files over this folder and open again. "
+                "Changes you made to flux's own files will be replaced.")
+        ask = QMessageBox.question(self, f"Update to v{rel['version']}", note,
+                                   QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        if ask != QMessageBox.StandardButton.Ok:
+            return
+
+        def work():
+            self._update_script = updater.prepare(rel)
+            return f"Update to v{rel['version']} is ready. Restarting..."
+
+        def then():
+            updater.start_update(self._update_script)
+            QApplication.quit()
+
+        self.run(f"Downloading v{rel['version']}...", work, "Couldn't update", then)
 
     def on_auto_update(self, on):
         self.cfg["auto_update"] = on
@@ -881,15 +962,25 @@ class Flux(QMainWindow):
         self.say("SteamID copied.")
 
 
+def crash_report(exc_type, exc, tb):
+    logging.error("Unhandled error", exc_info=(exc_type, exc, tb))
+    engine.message_box("flux", f"Something went wrong:\n{exc}\n\nDetails were saved to:\n{engine.LOG_FILE}")
+
+
 def main():
+    engine.setup_logging()
+    updater.cleanup_old()
+    sys.excepthook = crash_report
     args = sys.argv[1:]
     if len(args) == 3 and args[0] == "--switch":  # desktop shortcuts
         error = engine.cli_switch(args[1], args[2])
         if error:
+            logging.error("Shortcut switch failed: %s", error)
             engine.message_box("flux - couldn't switch", error)
         return
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    app.setWindowIcon(QIcon(str(asset("icon-256.png"))))
     app.setStyleSheet(QSS)
     window = Flux()
     window.show()

@@ -2,6 +2,7 @@
 import copy
 import ctypes
 import json
+import logging
 import os
 import re
 import shutil
@@ -67,6 +68,16 @@ DEFAULT_PLATFORMS = {
 
 
 # ───────────────────────── files and settings ─────────────────────────
+LOG_FILE = DATA / "flux.log"
+
+
+def setup_logging():
+    """Errors and key actions go to flux.log in the data folder."""
+    DATA.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(filename=str(LOG_FILE), level=logging.INFO, encoding="utf-8",
+                        format="%(asctime)s %(levelname)s %(message)s")
+
+
 def expand(p):
     return os.path.expandvars(p)
 
