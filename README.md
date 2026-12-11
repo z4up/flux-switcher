@@ -36,6 +36,7 @@ Logging out and back in to every game account wastes time. flux remembers who is
 - **Steam, done properly.** Finds Steam wherever it's installed, lists every account you've signed in to, and adds new ones from inside the app.
 - **Desktop shortcuts** that switch straight to one account with a double-click.
 - **Streamer mode** hides usernames and IDs, and turns on by itself while OBS or XSplit is open.
+- **Runs in the tray.** Start flux with Windows, keep it in the tray when you close the window, and switch from the tray menu.
 - **Self-updating.** flux checks GitHub when it starts. When a newer version is out, press **Update** and flux downloads it, restarts, and opens the new version. You can turn the check off in Settings.
 
 ## Supported launchers
@@ -52,13 +53,13 @@ Adding another launcher takes a few lines in `platforms.json`. See [Adding a lau
 
 ## Install
 
-**Option 1: download the app.** Go to [Releases](https://github.com/z4up/flux-switcher/releases/latest), download `flux.exe`, and run it. Nothing to install.
+**Option 1: download the app.** Go to [Releases](https://github.com/z4up/flux-switcher/releases/latest), download `flux-windows.zip`, extract it, and run `flux.exe` inside the `flux` folder. Nothing to install.
 
 **Option 2: run from source.** You need Python 3.10 or newer on Windows.
 
 ```bat
 git clone https://github.com/z4up/flux-switcher.git
-cd flux
+cd flux-switcher
 pip install -r requirements.txt
 python flux.py
 ```
@@ -111,9 +112,9 @@ Add an entry to `platforms.json`:
 
 ## Building an .exe
 
-Run `build.bat`. The program is written to `dist\flux.exe`.
+Run `build.bat`. It creates `dist\flux-windows.zip`, the file you upload to a release.
 
-Releases are built automatically when you push a version tag, such as `v1.1.0`. The tag must match `VERSION` in `updater.py`.
+Releases are built automatically when you push a version tag, such as `v1.2.1`. The tag must match `VERSION` in `updater.py`.
 
 ## Running the tests
 
